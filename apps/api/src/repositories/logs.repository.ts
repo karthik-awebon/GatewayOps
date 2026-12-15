@@ -21,7 +21,7 @@ export class LogsRepository {
     }
 
     if (from && to) {
-      query = query.whereBetween('created_at', [from, to]);
+      query = query.whereBetween('api_logs.created_at', [from, to]);
     }
 
     if (search) {
@@ -31,15 +31,13 @@ export class LogsRepository {
     const total = await query.clone().count('* as count').first() as any;
     const offset = page * limit;
 
+    // Problem 7: join the service name instead of running one extra query per log.
     const logs = await query
-      .orderBy('created_at', 'desc')
+      .leftJoin('services', 'api_logs.service_id', 'services.id')
+      .select('api_logs.*', 'services.name as service_name')
+      .orderBy('api_logs.created_at', 'desc')
       .limit(limit)
       .offset(offset);
-
-    for (const log of logs) {
-      const service = await db('services').where('id', log.service_id).first();
-      (log as any).service_name = service?.name;
-    }
 
     return {
       logs: logs as ApiLog[],
