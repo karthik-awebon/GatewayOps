@@ -33,6 +33,9 @@ export interface ApiLog {
   created_at: string;
 }
 
+// Problem 6: failed logins are stored under two names; count both wherever failures are reported.
+export const LOGIN_FAILURE_EVENTS = ['login_failure', 'failed_login'];
+
 export interface AuthEvent {
   id: string;
   user_id?: string;

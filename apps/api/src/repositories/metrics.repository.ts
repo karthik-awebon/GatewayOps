@@ -1,5 +1,6 @@
 import { db } from '../config/database';
 import { MetricsSummary, TimeSeriesDataPoint, ServiceDistribution } from '../dto/metrics.dto';
+import { LOGIN_FAILURE_EVENTS } from '../types';
 
 export class MetricsRepository {
   async getSummary(from?: string, to?: string): Promise<MetricsSummary> {
@@ -27,8 +28,9 @@ export class MetricsRepository {
       ? Math.round((totalRequests - failedRequests) / totalRequests * 100)
       : 100;
 
+    // Problem 6: count the same failure events as the Auth Stats page.
     let authFailuresQuery = db('auth_events')
-      .where('event_type', 'login_failure');
+      .whereIn('event_type', LOGIN_FAILURE_EVENTS);
     if (from && to) {
       authFailuresQuery = authFailuresQuery.whereBetween('created_at', [from, to]);
     }
