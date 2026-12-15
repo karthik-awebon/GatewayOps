@@ -11,13 +11,15 @@ export class LogsRepository {
 
     if (service) {
       const serviceRecord = await db('services').where('slug', service).first();
-      if (serviceRecord) {
-        query = query.where('service_id', serviceRecord.id);
-      }
+      // Problem 4: an unknown service must match no logs, not all of them.
+      query = serviceRecord ? query.where('service_id', serviceRecord.id) : query.whereRaw('false');
     }
 
     if (statusCode) {
-      query = query.orWhere('status_code', statusCode);
+      // Problem 4: filters combine with AND. A single digit is a group: 5 means 500-599.
+      query = statusCode < 10
+        ? query.whereBetween('status_code', [statusCode * 100, statusCode * 100 + 99])
+        : query.where('status_code', statusCode);
     }
 
     if (from && to) {

@@ -21,8 +21,8 @@ const SERVICES: Record<string, string> = {
 const PAGED_START = Date.parse('2024-05-01T10:00:00Z');
 const ORPHAN_ID = '650e8400-e29b-41d4-a716-446655449999';
 
-const log = (service_id: string, endpoint: string, created_at: Date) => ({
-  service_id, endpoint, method: 'GET', status_code: 200, latency_ms: 100, created_at,
+const log = (service_id: string, endpoint: string, created_at: Date, status_code = 200) => ({
+  service_id, endpoint, method: 'GET', status_code, latency_ms: 100, created_at,
 });
 
 before(async () => {
@@ -41,6 +41,8 @@ before(async () => {
     ...Array.from({ length: 5 }, () => log(ORPHAN_ID, '/api/orphan', new Date(start))),
     ...Array.from({ length: 25 }, (_, i) => log(ids[0], '/api/paged', new Date(PAGED_START + i * 1000))),
     ...Array.from({ length: 200 }, () => log(ids[0], '/api/ties', new Date(PAGED_START))),
+    ...[200, 299, 400, 499, 500, 599].map((code) => log(ids[1], '/api/filter', new Date('2024-04-01T10:00:00Z'), code)),
+    ...[404, 500, 503].map((code) => log(ids[0], '/api/filter', new Date('2024-04-02T10:00:00Z'), code)),
   ]);
 });
 
@@ -119,4 +121,37 @@ test('Problem 2: logs sharing a timestamp are neither repeated nor missed', { sk
     for (const row of logs) seen.add(row.id);
   }
   assert.equal(seen.size, 200);
+});
+
+// Returns "service status" for every log matching the filters.
+const matches = async (filters: object) => {
+  const { logs, meta } = await repo.findAll({ page: 1, limit: 1000, ...filters });
+  assert.equal(Number(meta.total), logs.length);
+  return logs.map((row: any) => `${row.service_name} ${row.status_code}`).sort();
+};
+
+test('Problem 4: service and status group are combined with AND', { skip }, async () => {
+  assert.deepEqual(await matches({ service: 'payment-service', statusCode: 5 }), ['Payment Service 500', 'Payment Service 599']);
+});
+
+test('Problem 4: service and exact status are combined with AND', { skip }, async () => {
+  assert.deepEqual(await matches({ service: 'payment-service', statusCode: 500 }), ['Payment Service 500']);
+  assert.deepEqual(await matches({ service: 'payment-service', statusCode: 404 }), []);
+});
+
+test('Problem 4: a status group covers x00 to x99 across services', { skip }, async () => {
+  assert.deepEqual(await matches({ statusCode: 4 }), ['Payment Service 400', 'Payment Service 499', 'User Service 404']);
+  assert.deepEqual(await matches({ statusCode: 2, search: 'filter' }), ['Payment Service 200', 'Payment Service 299']);
+});
+
+test('Problem 4: service, status, search and dates all apply together', { skip }, async () => {
+  const filters = { service: 'payment-service', statusCode: 5, search: 'filter', from: '2024-04-01', to: '2024-04-02' };
+  assert.deepEqual(await matches(filters), ['Payment Service 500', 'Payment Service 599']);
+  assert.deepEqual(await matches({ ...filters, search: 'users' }), []);
+  assert.deepEqual(await matches({ ...filters, from: '2024-04-02', to: '2024-04-03' }), []);
+});
+
+test('Problem 4: an unknown service returns no logs', { skip }, async () => {
+  assert.deepEqual(await matches({ service: 'no-such-service' }), []);
+  assert.deepEqual(await matches({ service: 'no-such-service', statusCode: 5 }), []);
 });
