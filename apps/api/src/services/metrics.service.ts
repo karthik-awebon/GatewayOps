@@ -4,6 +4,9 @@ import { MetricsSummary, TimeSeriesDataPoint, ServiceDistribution, DetailedMetri
 
 const metricsRepo = new MetricsRepository();
 
+// Problem 3: logs are written outside this API, so nothing can invalidate the cache; keep it short-lived.
+const SUMMARY_CACHE_TTL_SECONDS = 30;
+
 export class MetricsService {
   async getSummary(from?: string, to?: string): Promise<MetricsSummary> {
     // Problem 9: key by range, otherwise every range gets the first cached summary.
@@ -15,7 +18,7 @@ export class MetricsService {
     }
 
     const summary = await metricsRepo.getSummary(from, to);
-    await redis.setEx(cacheKey, 3600, JSON.stringify(summary));
+    await redis.setEx(cacheKey, SUMMARY_CACHE_TTL_SECONDS, JSON.stringify(summary));
 
     return summary;
   }
