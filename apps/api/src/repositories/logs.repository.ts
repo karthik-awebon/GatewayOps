@@ -29,13 +29,16 @@ export class LogsRepository {
     }
 
     const total = await query.clone().count('* as count').first() as any;
-    const offset = page * limit;
+    // Problem 2: pages start at 1, so page 1 must skip nothing.
+    const offset = (page - 1) * limit;
 
     // Problem 7: join the service name instead of running one extra query per log.
     const logs = await query
       .leftJoin('services', 'api_logs.service_id', 'services.id')
       .select('api_logs.*', 'services.name as service_name')
       .orderBy('api_logs.created_at', 'desc')
+      // Problem 2: logs sharing a timestamp need a fixed order, or pages repeat and miss rows.
+      .orderBy('api_logs.id')
       .limit(limit)
       .offset(offset);
 

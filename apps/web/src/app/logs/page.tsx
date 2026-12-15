@@ -32,8 +32,15 @@ export default function LogsPage() {
     },
   });
 
-  const logs = logsQuery.data?.data || [];
+  // Problem 2: the API returns the rows under `logs`, not `data`.
+  const logs = logsQuery.data?.logs || [];
   const meta = logsQuery.data?.meta || { page: 1, limit: 10, total: 0, pages: 1 };
+
+  // Problem 2: the old page number may not exist in the newly filtered results.
+  const handleFilterChange = (newFilters: any) => {
+    setFilters(newFilters);
+    setPage(1);
+  };
 
   return (
     <div className="p-8">
@@ -43,7 +50,7 @@ export default function LogsPage() {
         <Spinner />
       ) : (
         <>
-          <LogFilters onFilterChange={setFilters} services={servicesQuery.data || []} />
+          <LogFilters onFilterChange={handleFilterChange} services={servicesQuery.data || []} />
           
           {logsQuery.isLoading ? (
             <Spinner />

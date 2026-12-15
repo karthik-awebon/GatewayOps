@@ -18,6 +18,7 @@ const SERVICES: Record<string, string> = {
   '650e8400-e29b-41d4-a716-446655440001': 'User Service',
   '650e8400-e29b-41d4-a716-446655440003': 'Payment Service',
 };
+const PAGED_START = Date.parse('2024-05-01T10:00:00Z');
 const ORPHAN_ID = '650e8400-e29b-41d4-a716-446655449999';
 
 const log = (service_id: string, endpoint: string, created_at: Date) => ({
@@ -38,6 +39,8 @@ before(async () => {
   await db('api_logs').insert([
     ...Array.from({ length: 300 }, (_, i) => log(ids[i % 2], '/api/users', new Date(start + i * 1000))),
     ...Array.from({ length: 5 }, () => log(ORPHAN_ID, '/api/orphan', new Date(start))),
+    ...Array.from({ length: 25 }, (_, i) => log(ids[0], '/api/paged', new Date(PAGED_START + i * 1000))),
+    ...Array.from({ length: 200 }, () => log(ids[0], '/api/ties', new Date(PAGED_START))),
   ]);
 });
 
@@ -85,4 +88,35 @@ test('Problem 7: a log whose service is missing is still returned', { skip }, as
 
 test('Problem 7: a page past the end is empty', { skip }, async () => {
   assert.deepEqual((await repo.findAll({ page: 1000, limit: 10 })).logs, []);
+});
+
+// Positions of the 25 '/api/paged' logs on a page, where 1 is the newest.
+const positions = async (page: number, limit: number) => {
+  const { logs } = await repo.findAll({ page, limit, search: 'paged' });
+  return logs.map((row: any) => 25 - (new Date(row.created_at).getTime() - PAGED_START) / 1000);
+};
+const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+test('Problem 2: page 1 starts at the newest log and page 2 continues from it', { skip }, async () => {
+  assert.deepEqual(await positions(1, 10), range(1, 10));
+  assert.deepEqual(await positions(2, 10), range(11, 20));
+});
+
+test('Problem 2: the last page is reachable when partly or completely filled', { skip }, async () => {
+  assert.deepEqual(await positions(3, 10), range(21, 25));
+  assert.deepEqual(await positions(5, 5), range(21, 25));
+  assert.deepEqual(await positions(4, 10), []);
+});
+
+test('Problem 2: a single page holds every log', { skip }, async () => {
+  assert.deepEqual(await positions(1, 25), range(1, 25));
+});
+
+test('Problem 2: logs sharing a timestamp are neither repeated nor missed', { skip }, async () => {
+  const seen = new Set<string>();
+  for (let page = 1; page <= 20; page++) {
+    const { logs } = await repo.findAll({ page, limit: 10, search: 'ties' });
+    for (const row of logs) seen.add(row.id);
+  }
+  assert.equal(seen.size, 200);
 });
