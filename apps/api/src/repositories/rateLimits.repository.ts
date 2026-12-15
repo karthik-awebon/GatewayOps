@@ -1,27 +1,33 @@
 import { db } from '../config/database';
 import { RateLimitViolation } from '../types';
 
+// Problem 5: the web app sends Unix seconds; ISO dates keep working for other API callers.
+const toUnixSeconds = (value: string) =>
+  /^\d+$/.test(value) ? Number(value) : new Date(value).getTime() / 1000;
+
 export class RateLimitsRepository {
   async getSummary(from?: string, to?: string): Promise<any> {
+    const start = from && to ? toUnixSeconds(from) : 0;
+    const end = from && to ? toUnixSeconds(to) : 3600;
+    const range: [Date, Date] = [new Date(start * 1000), new Date(end * 1000)];
+
     let query = db('rate_limit_violations');
     if (from && to) {
-      query = query.whereBetween('created_at', [from, to]);
+      query = query.whereBetween('created_at', range);
     }
 
     const totalViolations = await query.clone().count('*').first() as any;
 
     let requestsQuery = db('rate_limit_violations');
     if (from && to) {
-      requestsQuery = requestsQuery.whereBetween('window_start', [from, to]);
+      requestsQuery = requestsQuery.whereBetween('window_start', range);
     }
     const requestsResult = await requestsQuery.sum('request_count').first() as any;
     const totalRequests = requestsResult.sum || 0;
 
-    const windowSeconds = from && to 
-      ? (new Date(to).getTime() - new Date(from).getTime()) / 1000
-      : 3600;
-    const totalMinutes = Math.floor(windowSeconds / 60);
-    const rpm = totalMinutes > 0 ? Math.floor(totalRequests / totalMinutes) : 0;
+    const windowSeconds = end - start;
+    // Problem 5: use exact seconds; flooring to whole minutes broke windows like 30s or 90s.
+    const rpm = windowSeconds > 0 ? Math.round((totalRequests * 60 * 100) / windowSeconds) / 100 : 0;
 
     return {
       total_violations: totalViolations.count,

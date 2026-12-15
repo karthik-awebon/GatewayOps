@@ -6,6 +6,7 @@ import { MetricCard } from '../../components/dashboard/MetricCard';
 import { DateRangePicker } from '../../components/ui/DateRangePicker';
 import { Spinner } from '../../components/ui/Spinner';
 import { api } from '../../lib/api';
+import { toUnixSeconds } from '../../lib/date';
 
 export default function RateLimitsPage() {
   const now = new Date();
@@ -19,7 +20,8 @@ export default function RateLimitsPage() {
     queryKey: ['rate-limits', 'summary', dateRange.from, dateRange.to],
     queryFn: async () => {
       const response = await api.get('/rate-limits/summary', {
-        params: { from: dateRange.from, to: dateRange.to },
+        // Problem 5: send the picked dates as Unix seconds.
+        params: { from: toUnixSeconds(dateRange.from), to: toUnixSeconds(dateRange.to) },
       });
       return response.data.data;
     },

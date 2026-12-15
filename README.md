@@ -309,7 +309,7 @@ curl http://localhost:4000/api/v1/services/user-service/stats
 
 #### Get Rate Limit Summary
 ```bash
-GET /rate-limits/summary?from=ISO8601&to=ISO8601
+GET /rate-limits/summary?from=UnixSeconds|ISO8601&to=UnixSeconds|ISO8601
 ```
 
 #### Get Violation Details
