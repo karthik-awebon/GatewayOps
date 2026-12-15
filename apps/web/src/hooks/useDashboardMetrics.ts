@@ -3,7 +3,8 @@ import { fetchMetricsSummary } from '../lib/api';
 
 export function useDashboardMetrics(from?: string, to?: string) {
   return useQuery({
-    queryKey: ['metrics', 'summary'],
+    // Problem 9: without the range in the key, changing dates never refetches.
+    queryKey: ['metrics', 'summary', from, to],
     queryFn: () => fetchMetricsSummary(from, to),
   });
 }

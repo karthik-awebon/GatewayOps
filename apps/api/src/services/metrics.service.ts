@@ -6,7 +6,8 @@ const metricsRepo = new MetricsRepository();
 
 export class MetricsService {
   async getSummary(from?: string, to?: string): Promise<MetricsSummary> {
-    const cacheKey = `metrics:summary`;
+    // Problem 9: key by range, otherwise every range gets the first cached summary.
+    const cacheKey = `metrics:summary:${from ?? ''}:${to ?? ''}`;
     const cached = await redis.get(cacheKey);
 
     if (cached) {
