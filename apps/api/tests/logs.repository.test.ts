@@ -42,6 +42,8 @@ before(async () => {
     ...Array.from({ length: 25 }, (_, i) => log(ids[0], '/api/paged', new Date(PAGED_START + i * 1000))),
     ...Array.from({ length: 200 }, () => log(ids[0], '/api/ties', new Date(PAGED_START))),
     ...[200, 299, 400, 499, 500, 599].map((code) => log(ids[1], '/api/filter', new Date('2024-04-01T10:00:00Z'), code)),
+    ...['02-28T23:59:59.999', '02-29T00:00:00.000', '02-29T12:00:00.000', '02-29T23:59:59.999', '03-01T00:00:00.000', '03-01T12:00:00.000']
+      .map((time) => log(ids[0], '/api/day', new Date(`2024-${time}Z`))),
     ...[404, 500, 503].map((code) => log(ids[0], '/api/filter', new Date('2024-04-02T10:00:00Z'), code)),
   ]);
 });
@@ -154,4 +156,36 @@ test('Problem 4: service, status, search and dates all apply together', { skip }
 test('Problem 4: an unknown service returns no logs', { skip }, async () => {
   assert.deepEqual(await matches({ service: 'no-such-service' }), []);
   assert.deepEqual(await matches({ service: 'no-such-service', statusCode: 5 }), []);
+});
+
+// Returns the times of the '/api/day' logs in the range, oldest first, as MM-DDTHH:mm:ss.sss.
+const timesBetween = async (from: string, to: string) => {
+  const { logs, meta } = await repo.findAll({ page: 1, limit: 100, search: '/api/day', from, to });
+  assert.equal(Number(meta.total), logs.length);
+  return logs.map((row: any) => new Date(row.created_at).toISOString().slice(5, 23)).reverse();
+};
+
+test('Problem 10: a single day covers its first to last moment and nothing else', { skip }, async () => {
+  assert.deepEqual(await timesBetween('2024-02-29', '2024-02-29'), [
+    '02-29T00:00:00.000', '02-29T12:00:00.000', '02-29T23:59:59.999',
+  ]);
+});
+
+test('Problem 10: a multi-day range includes all of its last day, across a month end', { skip }, async () => {
+  assert.deepEqual(await timesBetween('2024-02-28', '2024-02-29'), [
+    '02-28T23:59:59.999', '02-29T00:00:00.000', '02-29T12:00:00.000', '02-29T23:59:59.999',
+  ]);
+  assert.equal((await timesBetween('2024-02-28', '2024-03-01')).length, 6);
+});
+
+test('Problem 10: an end value with a time is still exact and inclusive', { skip }, async () => {
+  assert.deepEqual(await timesBetween('2024-02-29T00:00:00Z', '2024-02-29T12:00:00Z'), [
+    '02-29T00:00:00.000', '02-29T12:00:00.000',
+  ]);
+  assert.deepEqual(await timesBetween('2024-02-29', '2024-02-29T11:59:59Z'), ['02-29T00:00:00.000']);
+});
+
+test('Problem 10: days without logs and reversed ranges are empty', { skip }, async () => {
+  assert.deepEqual(await timesBetween('2024-01-15', '2024-01-15'), []);
+  assert.deepEqual(await timesBetween('2024-03-01', '2024-02-28'), []);
 });

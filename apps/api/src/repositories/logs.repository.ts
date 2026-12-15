@@ -23,7 +23,11 @@ export class LogsRepository {
     }
 
     if (from && to) {
-      query = query.whereBetween('api_logs.created_at', [from, to]);
+      // Problem 10: a plain end date means midnight, so include everything before the next day.
+      const isPlainDate = /^\d{4}-\d{2}-\d{2}$/.test(to);
+      query = query
+        .where('api_logs.created_at', '>=', from)
+        .whereRaw(isPlainDate ? 'api_logs.created_at < ?::date + 1' : 'api_logs.created_at <= ?', [to]);
     }
 
     if (search) {
